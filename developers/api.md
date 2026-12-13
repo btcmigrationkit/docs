@@ -83,12 +83,13 @@ bmk plan: the migration plan from a report and the facts it was computed from.
 | `facts` | yes | text | The facts' text; a complete history, or a partial one with accept_partial_history. |
 | `descriptors` | yes | list of texts | The wallet's public descriptors. |
 | `destination` | yes | text | A ranged hash-committed descriptor the same scan derived. |
-| `fee_rate` | yes | integer | sat/vB. |
+| `fee_rate` | yes | number | sat/vB, a whole number or a decimal of at most three places (0.5), at least 0.1, the lowest rate Bitcoin Core relays by default since 29.1. |
 | `max_fee` | yes | integer | sats per transaction. |
 | `per_cluster` | no | true or false |  |
 | `include_small` | no | true or false |  |
 | `labels` | no | text | A BIP 329 labels file's text. |
 | `accept_partial_history` | no | true or false | Accept facts with a partial history (a server's index, read with the neighbour scripts) as proof that the destination is fresh, as bmk plan --accept-partial-history does; a server can leave a transaction out. |
+| `keep_undetermined` | no | true or false | Keep where they are the outputs at UNDETERMINED (every output of a script all of whose outputs are at that level), each listed in the plan's kept with the reason undetermined: read from a server's partial history, a coin just migrated reads so. The app sets it by default on a partial history; bmk plan moves them. |
 
 Result: an object with `plan`, `digest`, `transactions`, `moving`, `kept`, `warnings`, `freshness`.
 
@@ -100,6 +101,7 @@ bmk psbt: the PSBT of each transaction of a plan for a signer, with its QR parts
 | --- | --- | --- | --- |
 | `plan` | yes | text |  |
 | `prev_txs` | no | text | The previous transactions, one hex transaction per line. |
+| `facts` | no | text | The chain facts the plan was made from, their file's text: the previous transactions they list are taken from them, each held to its txid; with prev_txs too, both are read. |
 | `signer` | yes | text | coldcard-q, coldcard-mk4, keystone-3-pro, passport, jade, seedsigner, krux, sparrow or bitcoin-core. |
 | `policy` | no | text | A custodian's policy (custody-policy/1), its file's exact text: the call returns nothing unless the plan holds to it and both quorums are met. |
 | `approvals` | no | text | The approvals file's text (lines of bmk-custody approve); required with policy. |
@@ -115,7 +117,7 @@ bmk finalize: the signers' answers verified and the finalized transaction held t
 | `plan` | yes | text |  |
 | `transaction` | no | integer | Default 0. |
 | `psbt` | yes | text | The PSBT bmk psbt wrote for it, base64. |
-| `answers` | yes | list of texts | The signers' answers: base64, hex, or UR or BBQr parts one per line. |
+| `answers` | yes | list of texts | The signers' answers: a PSBT in base64 or hex, the transaction a signer finalized in hex, or UR or BBQr parts one per line. |
 | `policy` | no | text | A custodian's policy (custody-policy/1), its file's exact text: the call returns nothing unless the plan holds to it and both quorums are met. |
 | `approvals` | no | text | The approvals file's text (lines of bmk-custody approve); required with policy. |
 

@@ -42,11 +42,24 @@ A Taproot output shows its key as soon as it is paid: moving coins there would s
 is meant to hide. The kit moves outputs to addresses that commit to a hash of the key (`bc1q...`,
 and the older `3...` and `1...` forms), of the same wallet.
 
+## Where do I find my descriptor or xpub?
+
+In your wallet software: [Where do I find my descriptor or xpub?](find-your-public-data.md) gives the
+way in Sparrow, Electrum, Bitcoin Core, Coldcard, Ledger Wallet and Trezor Suite. A list of
+addresses can be checked, not moved.
+
 ## Why are some outputs kept?
 
-Outputs whose key is not shown (`EXPOSED_ON_SPEND`) stay where they are. Outputs of 1,000 sats or
-less stay too, unless you ask for them: they may carry an inscription or a rune, which a move could
-spoil. Every output kept is listed in the plan with its reason.
+It depends on where the chain was read. Read through a public server, the normal path, outputs whose
+key the chain has not shown read **Not known** (`UNDETERMINED`): a server sees only part of the
+history, so it cannot vouch that their key was never shown, and the coins a migration just moved read
+so too. The app keeps them where they are unless you tick **Also move the Not known outputs**, and
+moves the outputs whose key the chain shows; on the command line, `bmk plan` moves them too, as the
+action of BIP 362 says. Read from your own node in its `full` mode, which checks the complete
+history, the same outputs read **Visible when spent** (`EXPOSED_ON_SPEND`) and stay where they are:
+nothing to do until you spend them. Outputs of 10,000 sats or less stay too, unless you ask for them:
+they may carry an inscription or a rune, which a move could spoil (10,000 sats is the postage ord gave
+an inscription by default). Every output kept is listed in the plan with its reason.
 
 ## Which signers can sign?
 
@@ -54,6 +67,10 @@ Any signer that reads a PSBT. Nine are known by name, with the QR format each on
 and Krux (BBQr); Keystone 3 Pro, Passport, Jade, SeedSigner and Sparrow (UR); Coldcard Mk4 and
 Bitcoin Core (a file). For Keystone, Passport, Jade and SeedSigner the QR format is the one their
 makers document; it has not yet been tried on the devices themselves.
+
+Once the signatures are complete, a Coldcard gives back the signed transaction itself rather than a
+PSBT (its QR code, or `-final.txn` on its card), and so can Passport and Sparrow: the app takes it,
+and holds it to the plan like any answer ([what each signer gives back](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/docs/MIGRATING.md)).
 
 ## Is the app signed?
 

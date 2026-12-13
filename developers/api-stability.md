@@ -1,6 +1,6 @@
 # API stability of the library crates
 
-The kit is version 0.1.1. Its library crates are linked by the commands of this repository,
+The kit is version 0.1.2. Its library crates are linked by the commands of this repository,
 by the proofs of concept in `pocs/`, and by other code that builds on them (an extension module
 compiled to WebAssembly, an adapter for other chains). This page covers the first three, `bmk-core`,
 `bmk-inputs` and `bmk-scan`; the others (`bmk-sources`, which serves `bmk-facts`, the migration's
@@ -102,6 +102,8 @@ ignore needs a new format name.
 | `bmk-scan` | `Declarations` | struct | non_exhaustive | declaration kinds grow; build it with Default and push |
 | `bmk-scan` | `ScanOptions` | struct | non_exhaustive | settings grow; build it with ScanOptions::new |
 | `bmk-scan` | `FactsInfo` | struct | non_exhaustive | build it with FactsInfo::new |
+| `bmk-scan` | `ScriptUse` | struct | exhaustive | a plain record (used, holding) that the sources of facts build for `derivation_reach` |
+| `bmk-scan` | `DerivationReach` | struct | non_exhaustive | what the derivation rule reached; may say more |
 | `bmk-scan` | `ScanError` | enum | non_exhaustive | errors grow; bmk maps an unknown one to exit code 1 |
 | `bmk-scan` | `PdfError` | struct | non_exhaustive | an error that may say more |
 | `bmk-scan` | `Report` | struct | non_exhaustive | part of the report, read by consumers; new members are added under the same format name only when old readers can ignore them |

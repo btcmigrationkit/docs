@@ -2,6 +2,7 @@
 
 * [BTC Migration Kit](README.md)
 * [Install](install.md)
+* [Where do I find my descriptor or xpub?](find-your-public-data.md)
 * [Migrate a wallet](migrate-a-wallet.md)
 * [Custodian mode](custodian-mode.md)
 * [What the levels mean](levels.md)

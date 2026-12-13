@@ -104,20 +104,22 @@ Options:
       --network <NETWORK>         Network: bitcoin, testnet, testnet4, signet or regtest
       --descriptor <DESCRIPTOR>   A public descriptor of the wallet, as given to `bmk scan` (repeatable)
       --destination <DESCRIPTOR>  The destination: a ranged, hash-committed descriptor (wpkh, sh(wpkh), wsh, sh(wsh), pkh) that the same scan derived. tr() is refused
-      --fee-rate <SAT_PER_VB>     The fee rate, in sat/vB
+      --fee-rate <SAT_PER_VB>     The fee rate, in sat/vB: a whole number or a decimal of at most three places (4, 0.5), at least 0.1, the lowest rate a node relays by default (Bitcoin Core's minrelaytxfee since 29.1)
       --max-fee <SATS>            The most one transaction may pay, in sats
       --per-cluster               One transaction per BIP 329 cluster, instead of one for every output
-      --include-small             Move outputs of 1,000 sats or less too (they may carry an inscription or a rune)
+      --include-small             Move outputs of 10,000 sats or less too (they may carry an inscription or a rune)
       --labels <PATH>             BIP 329 labels (JSON lines): the label of an address or of an output is its cluster
       --out <PATH>                Where to write the plan (JSON)
   -h, --help                      Print help
 ```
 
 What moves: outputs at `EXPOSED_AT_REST` first, then `UNDETERMINED`, every output of one script
-together. What stays: outputs at `EXPOSED_ON_SPEND`, outputs of 1,000 sats or less unless
+together. What stays: outputs at `EXPOSED_ON_SPEND`, outputs of 10,000 sats or less unless
 `--include-small`, and outputs no descriptor derives. Each migrated script gets its own fresh index
-of the destination. The plan is a JSON file with its own digest; every later step refuses a plan
-that was changed.
+of the destination. A wallet too large for one transaction a node relays (400,000 weight units) gets
+several, and the command says so. Each transaction's lock time is the height of the facts' tip, as
+wallets set it. The plan is a JSON file with its own digest; every later step refuses a plan that
+was changed.
 
 ```
 bmk plan --report report.json --facts facts.json --network bitcoin \
@@ -138,6 +140,7 @@ Usage: bmk psbt [OPTIONS] --plan <PATH> --signer <NAME> --out-dir <PATH>
 Options:
       --plan <PATH>       The plan written by `bmk plan`
       --prev-txs <PATH>   The full previous transactions of the plan's inputs, one hex transaction per line, read from the same public server as the facts (`https://mempool.space/api/tx/TXID/hex`, for one) or from a node of your own (`bitcoin-cli getrawtransaction TXID`). Every input but a Taproot one needs its own: a signer proves the amount of a segwit v0 input only with it
+      --facts <PATH>      The chain facts the plan was made from: the previous transactions they list are taken from them (those of bmk-facts esplora, light or wallet list every one), each held to its txid. With --prev-txs too, both are read
       --signer <NAME>     The signer: coldcard-q, coldcard-mk4, keystone-3-pro, passport, jade, seedsigner, krux, sparrow or bitcoin-core. It decides the PSBT version and the QR code written
       --out-dir <PATH>    The directory to write tx-N.psbt (binary), tx-N.psbt.txt (base64) and the QR parts in
       --policy <PATH>     A custodian's policy (custody-policy/1): the plan must hold to it, the policy and the plan each approved by their quorum, before anything is written
@@ -172,7 +175,7 @@ Options:
       --plan <PATH>       The plan written by `bmk plan`
       --transaction <N>   Which transaction of the plan (tx-N) [default: 0]
       --psbt <PATH>       The PSBT `bmk psbt` wrote for it (tx-N.psbt)
-      --answer <PATH>     A signer's answer (repeatable, one per cosigner): a PSBT file, base64 or hex, or UR or BBQr parts one per line
+      --answer <PATH>     A signer's answer (repeatable, one per cosigner): a PSBT file, base64 or hex, the transaction the signer finalized in hex or binary (a Coldcard's -final.txn), or UR or BBQr parts one per line
       --out <PATH>        Where to write the finalized transaction (hex), to broadcast through a public server or from a node of your own
       --policy <PATH>     A custodian's policy (custody-policy/1): the plan must hold to it, the policy and the plan each approved by their quorum, before anything is written
       --approvals <PATH>  The approvals of the policy and of the plan (lines written by bmk-custody approve)
@@ -185,7 +188,10 @@ the plan; the transaction is then held to the plan (inputs, sequences, outputs, 
 and the txid the plan fixed when every input is segwit). Any difference refuses it, and nothing is
 written. An answer the signer finalized, as Bitcoin Core does unless told not to, is taken too: the
 signatures of its final scriptSig and witness are taken out and verified like the others, and the
-final fields themselves are rebuilt by the kit from its own PSBT.
+final fields themselves are rebuilt by the kit from its own PSBT. So is the transaction a signer
+gives back once its signatures are complete (a Coldcard's `-final.txn`, the hex of a Coldcard Q's QR
+code, Sparrow's `.txn`): it must be the plan's once its scriptSigs and witnesses are set aside, and
+only its verified signatures are kept.
 
 The last line says where to broadcast the transaction: through a public server (its broadcast page,
 `https://mempool.space/tx/push` on bitcoin, or its API), or from a node of your own.
