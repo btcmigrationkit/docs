@@ -66,4 +66,6 @@ that it will see the addresses, the page reads their history and classifies them
   Bitcoin Core, Coldcard, Ledger Wallet and Trezor Suite.
 * [Migrate a wallet](migrate-a-wallet.md): the app, step by step, from your wallet to the
   check after the move.
+* [The proof on the main network](mainnet-proof.md): a migration of real bitcoin made with
+  the app, every screen, every transaction and every file.
 * [What the levels mean](levels.md) and [Questions](questions.md).
