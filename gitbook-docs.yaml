@@ -1,0 +1,23 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: BTC Migration Kit
+  structure:
+    - type: space
+      key: space-guide
+      title: Guide
+      path: guide
+      default: true
+      content:
+        directory: ./guide
+    - type: space
+      key: space-cli
+      title: Command line
+      path: command-line
+      content:
+        directory: ./command-line
+    - type: space
+      key: space-developers
+      title: Developers
+      path: developers
+      content:
+        directory: ./developers
