@@ -1,8 +1,8 @@
 # Custodian mode
 
-For a custodian, the migration of [MIGRATING.md](migrating.md) runs under a written policy, with the
+For a custodian, the migration of [MIGRATING.md](migrating-your-outputs.md) runs under a written policy, with the
 approval of named people, and leaves an audit log and exports for reporting. The commands are `bmk`
-(with `--policy`), `bmk-custody` and, for software that drives them, the local API ([API.md](../developers/README.md)).
+(with `--policy`), `bmk-custody` and, for software that drives them, the local API ([API.md](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/docs/API.md)).
 
 ## 1. Approvers and their keys
 
@@ -59,7 +59,7 @@ policy in force at each entry, and shows every change.
 
 ## 3. A plan under the policy
 
-Make the plan as in [MIGRATING.md](migrating.md), then have `plan_quorum` approvers sign it:
+Make the plan as in [MIGRATING.md](migrating-your-outputs.md), then have `plan_quorum` approvers sign it:
 
 ```
 bmk-custody approve --plan plan.json --secret-key-file approver.key --approvals approvals.jsonl
@@ -112,13 +112,14 @@ with the plan's digest and the log's head on every row. The export is appended t
 ## 6. Driving it from software
 
 `bmk-api` serves the same functions on this machine (JSON-RPC, a cookie file as with Bitcoin Core):
-see [API.md](../developers/README.md). Started with `--log`, it appends the custodian's events to that log; without
+see [API.md](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/docs/API.md). Started with `--log`, it appends the custodian's events to that log; without
 it, it writes nothing.
 
 ## 7. The window
 
-The same steps in a desktop window, for a custodian who would rather not type them
-([desktop/README.md](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/desktop/README.md) says how to build and run it):
+The same steps in a desktop window, for a custodian who would rather not type them: see
+[Custodian mode in the window](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/docs/guide/custodian-mode.md), with a picture of each step
+([desktop/README.md](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/desktop/README.md) says how to build and run it from source):
 
 1. **Policy**: the policy file and the approvals; its limits, hours, destinations and approvers,
    and who signed it.
@@ -126,7 +127,7 @@ The same steps in a desktop window, for a custodian who would rather not type th
    check and both quorums shown, and logged.
 3. **Signers**: the PSBTs for the signer chosen, as a file or as a QR code whose parts turn.
 4. **Finalize**: the signers' answers (one per cosigner), verified against the plan; the
-   transaction to test and broadcast on your own node.
+   transaction to broadcast through a public server's broadcast page, or from a node of your own.
 5. **After**: the check once the transactions confirm.
 6. **Export**: the batch for reporting, JSON and CSV.
 7. **Audit log**: the chain verified, its head, its checkpoints and every entry.
