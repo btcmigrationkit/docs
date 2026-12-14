@@ -30,7 +30,8 @@ bmk vectors
   Coldcard multisig setup file, or the parts of an account's `ur:crypto-account` code one per line
   (BCR-2020-015, as Locker Vault shows it for a watch-only wallet: read as the account's descriptors,
   receive and change);
-* `--xpub zpub...`: an extended public key (a plain `xpub` scans the four usual single-key types);
+* `--xpub zpub...`: an extended public key (a plain `xpub` scans the type the purpose of its origin
+  names, `[fp/84h/0h/0h]xpub...` as `wpkh`, and the four usual single-key types without an origin);
 * `--addresses FILE`: one address per line, `#` starts a comment.
 
 Ranged inputs are derived up to the gap limit (`--gap-limit`, default 20), then at least as far as a
@@ -128,7 +129,10 @@ bmk scan --network bitcoin --facts facts.json --xpub zpub... --out report.json
 bmk report-pdf --report report.json --out report.pdf
 ```
 
-`bmk scan` reads local files only. A short summary goes to standard error; the report is a JSON
+`bmk scan` reads local files only. A short summary goes to standard error, with each descriptor it
+read written whole, and each chain of a `<0;1>` one (from a file or a device's export too, which
+shows neither its keys nor its descriptors: the destination of `bmk plan` is copied from there); the
+report is a JSON
 document ([its schema](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/schema/exposure-report-1.schema.json)), and `bmk report-pdf` writes a
 PDF whose bytes depend on the report alone.
 

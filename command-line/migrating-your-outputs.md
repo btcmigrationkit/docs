@@ -52,17 +52,40 @@ bmk plan --report report.json --facts facts.json --network bitcoin \
 ```
 
 A wallet given as a file (`--descriptor-file`: one descriptor per line, Bitcoin Core's
-`listdescriptors` export, a Coldcard export, or the parts of an account's `ur:crypto-account` code as
-Locker Vault shows it, one per line) is given the same way to all three commands, the destination as a
-`--descriptor` of its own beside it; `bmk plan` reads the file as `bmk scan` does:
+`listdescriptors` export, a generic JSON export as a Coldcard or a Passport writes it, or the parts of
+an account's `ur:crypto-account` code as Locker Vault, Jade, Keystone or SeedSigner shows it, one per
+line; one file per code) is given the same way to all three commands, and
+[Where do I find my descriptor or xpub?](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/docs/guide/find-your-public-data.md) gives each device's way;
+`bmk plan` reads the file as `bmk scan` does. A device's export shows neither its keys nor its
+descriptors: `bmk scan` writes each descriptor it read, whole (`read:`), and each chain of a `<0;1>`
+one (`receive chain:`, `change chain:`). The destination is one of them, or the receive chain written
+under one, of a type that commits to a hash (not `tr`); with a partial history, a chain of a
+descriptor of the file needs no `--descriptor` of its own, the plan counts its addresses again from
+the file and the facts:
 
 ```
 bmk-facts esplora --esplora https://mempool.space/api --allow-remote --network bitcoin \
-  --descriptor-file vault.ur.txt --descriptor 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --out facts.json
-bmk scan --network bitcoin --facts facts.json \
-  --descriptor-file vault.ur.txt --descriptor 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --out report.json
+  --descriptor-file vault.ur.txt --out facts.json
+bmk scan --network bitcoin --facts facts.json --descriptor-file vault.ur.txt --out report.json
 bmk plan --report report.json --facts facts.json --network bitcoin \
-  --descriptor-file vault.ur.txt --descriptor 'wpkh([fp/84h/0h/0h]xpub.../0/*)' \
+  --descriptor-file vault.ur.txt \
+  --destination 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --fee-rate 2 --max-fee 2000 \
+  --accept-partial-history --out plan.json
+```
+
+A wallet given as extended public keys (`--xpub`, as Krux shows them, with their origins) is given the
+same way to all three commands too, and `bmk plan` reads each key as `bmk scan` does: a key whose
+origin's purpose names a script type (`44h` `pkh`, `49h` `sh(wpkh)`, `84h` `wpkh`, `86h` `tr`) as
+that type only, so the server is asked about those scripts and their neighbours, not about four types.
+The destination is the receive chain `bmk scan` writes under the SegWit key:
+
+```
+bmk-facts esplora --esplora https://mempool.space/api --allow-remote --network bitcoin \
+  --xpub '[fp/86h/0h/0h]xpub...' --xpub '[fp/84h/0h/0h]xpub...' --out facts.json
+bmk scan --network bitcoin --facts facts.json \
+  --xpub '[fp/86h/0h/0h]xpub...' --xpub '[fp/84h/0h/0h]xpub...' --out report.json
+bmk plan --report report.json --facts facts.json --network bitcoin \
+  --xpub '[fp/86h/0h/0h]xpub...' --xpub '[fp/84h/0h/0h]xpub...' \
   --destination 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --fee-rate 2 --max-fee 2000 \
   --accept-partial-history --out plan.json
 ```
@@ -195,6 +218,7 @@ signer that reads QR codes, the parts to show it:
 | --- | --- |
 | `coldcard-q`, `krux` | BBQr parts (`tx-N.bbqr.txt`) |
 | `keystone-3-pro`, `passport`, `jade`, `seedsigner`, `sparrow`, `locker-vault` | UR `crypto-psbt` parts (`tx-N.ur.txt`) |
+| `ngrave-zero` | UR `sign-request` parts (`tx-N.ur.txt`), the PSBT in NGRAVE's signing request |
 | `coldcard-mk4`, `bitcoin-core` | the file |
 
 Every PSBT is version 0 (Bitcoin Core writes version 2, which part of the signers do not read), with
@@ -204,8 +228,10 @@ given without its origin `[fingerprint/path]` (a `zpub` pasted alone) is refused
 written, since a signer that holds the seed would find no key of its own and sign nothing. Give the
 descriptor your wallet exports, which carries the origin, then scan and plan again (the facts stay
 valid). For Keystone, Passport, Jade and SeedSigner the QR format is the vendors' documented one,
-and for Locker Vault the one its code reads (not published); none has yet been tried on the devices
-themselves.
+for the NGRAVE ZERO the one NGRAVE publishes (NBCR-2023-003: the PSBT in a `sign-request`, the coin
+identity secp256k1 and SLIP-44 type 0, or 1 on a test network, a request-id made of the PSBT's
+SHA-256, no derivation path, since the PSBT carries each input's), and for Locker Vault the one its
+code reads (not published); none has yet been tried on the devices themselves.
 
 Locker Vault signs on Bitcoin's main network only, for the accounts `m/84h/0h/0h` (P2WPKH) and
 `m/86h/0h/0h` (P2TR) of its recovery phrase: the first address of each by its address alone, and any
@@ -221,7 +247,8 @@ finalizes unless asked not to (`walletprocesspsbt` with `finalize=false`); the k
 signatures out of the final witness and verifies each one like the others. A signer that completes
 the signatures may give back the transaction itself rather than a PSBT: a Coldcard does, by QR code
 and as `-final.txn` on its card. That is an answer too, in hex or binary, as one QR code of hex, or
-as BBQr parts of type `T` or UR parts of type `bytes`. Then:
+as BBQr parts of type `T` or UR parts of type `bytes`, or NGRAVE's `sign-response`, whose signature
+is the PSBT or the transaction. Then:
 
 ```
 bmk finalize --plan plan.json --psbt psbt/tx-0.psbt --answer signed.psbt --out tx.hex
@@ -241,6 +268,7 @@ devices themselves):
 | `krux` | The signed PSBT in the form it read (BBQr `P`, UR `crypto-psbt`, base64); on SD, `-signed.psbt` | [Krux v26.11.0](https://github.com/selfcustody/krux/blob/v26.11.0/src/krux/psbt.py), `src/krux/psbt.py` (`sign`, `psbt_qr`) |
 | `sparrow` | Once the signatures are complete, the transaction: by QR, UR `bytes` (its default), BBQr `T` or hex; as a file, `.txn` in hex. Before, the PSBT, UR `crypto-psbt` | [Sparrow 2.5.7](https://github.com/sparrowwallet/sparrow/blob/2.5.7/src/main/java/com/sparrowwallet/sparrow/transaction/HeadersController.java), `HeadersController.java` (`showTransaction`, `saveFinalTransaction`) |
 | `bitcoin-core` | `walletprocesspsbt`: the PSBT, finalized unless `finalize=false`, and from version 26 the transaction's `hex` once complete | [Bitcoin Core 26.0 release notes](https://github.com/bitcoin/bitcoin/blob/master/doc/release-notes/release-notes-26.0.md), `src/wallet/rpc/spend.cpp` |
+| `ngrave-zero` | A UR `sign-response`, its signature the signed PSBT; NGRAVE's own example of a Bitcoin answer carries the finalized transaction there instead | [NBCR-2023-003](https://github.com/ngraveio/Research/blob/main/papers/nbcr-2023-003-sign.md), section III-1, and [ur-registry](https://github.com/ngraveio/ur-registry/tree/main/ur-packages/sign-request-response) (`SignResponse.ts`), read on 2026-12-14; the device's firmware is not published |
 | `locker-vault` | The signed PSBT, every field of the request kept and its signatures added, never finalized: UR `crypto-psbt`, its parts shown in a loop | Locker Vault's code (not published), read on 2026-12-14 |
 
 The kit reads every one of these forms. A transaction is decoded only as one whole transaction of at

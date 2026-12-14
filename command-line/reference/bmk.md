@@ -48,7 +48,7 @@ Options:
       --network <NETWORK>        Network: bitcoin, testnet, testnet4, signet or regtest
       --descriptor <DESCRIPTOR>  A public output descriptor (repeatable)
       --descriptor-file <PATH>   A file of descriptors, one per line, or Bitcoin Core listdescriptors output (repeatable)
-      --xpub <KEY>               An extended public key, BIP 32 or SLIP-132, optionally with a [fingerprint/path] origin (repeatable)
+      --xpub <KEY>               An extended public key, BIP 32 or SLIP-132, optionally with a [fingerprint/path] origin whose purpose names its script type (repeatable)
       --addresses <PATH>         A file of addresses, one per line (repeatable)
       --gap-limit <N>            Consecutive unused scripts to derive past the last used one, per ranged descriptor (1 to 100000) [default: 20]
       --disclosed-xpub <KEY>     Declare an extended public key as given to a third party (repeatable)
@@ -59,16 +59,24 @@ Options:
 
 Give the wallet the same way you gave it to `bmk-facts`: the facts cover the scripts it derived, up
 to the same gap limit. `--descriptor-file` reads one descriptor per line, Bitcoin Core's
-`listdescriptors` output, a Coldcard generic export or a Coldcard multisig setup file. A plain
-`xpub` is scanned as the four usual single-key types; a `zpub` or a `ypub` as its own.
+`listdescriptors` output, a generic JSON export (Coldcard's format, which a Passport writes too) or a
+multisig setup file. A plain `xpub` with an origin is scanned as the script type the purpose of its
+origin names (BIP 43: `44h` `pkh`, `49h` `sh(wpkh)`, `84h` `wpkh`, `86h` `tr`), as the wallet that
+exported it uses it: `[fp/86h/0h/0h]xpub...` as `tr` only. Without an origin, or under another
+purpose, it is scanned as the four usual single-key types; a `zpub` or a `ypub` as its own. The other
+forms of each key stay neighbour scripts, asked as proofs that the key was shown, not scanned as
+scripts of the wallet.
 
 ```
 bmk scan --network bitcoin --facts facts.json --xpub zpub... --out report.json
 bmk scan --network bitcoin --facts facts.json --descriptor-file wallet.json --disclosed-xpub zpub... --out report.json
 ```
 
-A short summary goes to standard error: the facts' tip and history, then the outputs and sats per
-level. The report ([its schema](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/schema/exposure-report-1.schema.json))
+A short summary goes to standard error: the facts' tip and history, each descriptor read, whole, as
+`bmk plan` reads it back (`read: descriptor file 1, descriptor 1: wpkh([fp/84h/0h/0h]xpub.../<0;1>/*)#...`,
+then `receive chain:` and `change chain:` for a `<0;1>` one: a device's export shows neither its keys
+nor its descriptors, and the destination of `bmk plan` is copied from here), then the outputs and
+sats per level (the report keeps only each descriptor's checksum). The report ([its schema](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/schema/exposure-report-1.schema.json))
 gives each output its level, its action and the evidence behind it, and ends with its own digest,
 which every later command checks. `--disclosed-xpub` and `--signed-message` mark the outputs they
 concern without changing their level.
@@ -104,8 +112,9 @@ Options:
       --keep-undetermined         Keep where they are the outputs at UNDETERMINED (every output of a script all of whose outputs are at that level), each listed among the kept with the reason undetermined: read from a server's partial history, an output whose spend no server showed reads so, those of the destination's own chain included. The outputs whose key the facts show (EXPOSED_AT_REST) move either way, as in the app by default
       --network <NETWORK>         Network: bitcoin, testnet, testnet4, signet or regtest
       --descriptor <DESCRIPTOR>   A public descriptor of the wallet, as given to `bmk scan` (repeatable)
-      --descriptor-file <PATH>    A file of the wallet's descriptors, as given to `bmk scan` and read as it reads it (repeatable): one descriptor per line, Bitcoin Core's listdescriptors export, a Coldcard export, or the parts of an account's ur:crypto-account code
-      --destination <DESCRIPTOR>  The destination: a ranged, hash-committed descriptor (wpkh, sh(wpkh), wsh, sh(wsh), pkh) that the same scan derived. tr() is refused
+      --descriptor-file <PATH>    A file of the wallet's descriptors, as given to `bmk scan` and read as it reads it (repeatable): one descriptor per line, Bitcoin Core's listdescriptors export, a generic JSON export (Coldcard, Passport), or the parts of an account's ur:crypto-account code
+      --xpub <KEY>                An extended public key of the wallet, as given to `bmk scan` and read as it reads it (repeatable): with an origin whose purpose names a script type (44h pkh, 49h sh(wpkh), 84h wpkh, 86h tr), that type, else every single-key type its version allows
+      --destination <DESCRIPTOR>  The destination: a ranged, hash-committed descriptor (wpkh, sh(wpkh), wsh, sh(wsh), pkh) that the same scan derived, or the receive chain of one given as <0;1>: bmk scan writes each descriptor it read and each of its chains (lines read: and receive chain:), a device's export included. tr() is refused
       --fee-rate <SAT_PER_VB>     The fee rate, in sat/vB: a whole number or a decimal of at most three places (4, 0.5), at least 0.1, the lowest rate a node relays by default (Bitcoin Core's minrelaytxfee since 29.1)
       --max-fee <SATS>            The most one transaction may pay, in sats
       --per-cluster               One transaction per BIP 329 cluster, instead of one for every output
@@ -147,16 +156,22 @@ bmk plan --report report.json --facts facts.json --network bitcoin \
 The destination is one ranged descriptor with one derivation path (not `<0;1>`): another account of
 the wallet, or the receive chain (`.../0/*`) of the wallet's own `<0;1>` descriptor, as Sparrow and
 other wallets export it. It must be one the same scan derived, so that the facts cover its window: a
-descriptor given to `bmk scan`, or a branch of one. With a partial history (`--accept-partial-history`),
-give it to `bmk-facts` and to `bmk scan` as a `--descriptor` of its own as well, so that the kit knows
-which of its addresses the server was asked about; a script the wallet's `<0;1>` descriptor derives
-too is counted once.
+descriptor given to `bmk scan`, or a branch of one. `bmk scan` writes each descriptor it read, whole
+(`read:`), and each chain of a `<0;1>` one (`receive chain:`, `change chain:`), those of a file or a
+device's export included: copy the destination from there. With a partial history
+(`--accept-partial-history`), the kit must know which of its addresses the server was asked about:
+those of a descriptor scanned on its own, or, for a chain of a descriptor given to `bmk scan`, those
+the plan derives again from the descriptors and the files given to `bmk plan`, as the scan derived
+them; give `bmk plan` all of them. A script the wallet's `<0;1>` descriptor and the destination both
+derive is counted once.
 
-The wallet is given to `bmk plan` as it was given to `bmk scan`: each `--descriptor`, and each file
-with `--descriptor-file`, read as `bmk scan` reads it (one descriptor per line, Bitcoin Core's
-`listdescriptors` export, a Coldcard export, or the parts of an account's `ur:crypto-account` code,
-one per line, as Locker Vault shows it to a watch-only wallet). A descriptor of a file the scan was
-not given is refused, by its file. With the parts of a Locker Vault code in `vault.ur.txt`, and the
+The wallet is given to `bmk plan` as it was given to `bmk scan`: each `--descriptor`, each file
+with `--descriptor-file` and each extended public key with `--xpub`, read as `bmk scan` reads them
+(one descriptor per line, Bitcoin Core's `listdescriptors` export, a generic JSON export, or the parts
+of an account's `ur:crypto-account` code, one per line, as Locker Vault shows it to a watch-only
+wallet; a key by the purpose of its origin). A descriptor of a file or of a key the scan was not given
+is refused, by its file or its key. A report written by `bmk scan` before 0.1.4 read a plain `xpub`
+as the four single-key types whatever its origin: `bmk plan` reads the key as the report records it. With the parts of a Locker Vault code in `vault.ur.txt`, and the
 payment descriptor it shows beside its code as the destination:
 
 ```
@@ -166,6 +181,20 @@ bmk scan --network bitcoin --facts facts.json \
   --descriptor-file vault.ur.txt --descriptor 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --out report.json
 bmk plan --report report.json --facts facts.json --network bitcoin --accept-partial-history \
   --descriptor-file vault.ur.txt --descriptor 'wpkh([fp/84h/0h/0h]xpub.../0/*)' \
+  --destination 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --fee-rate 2 --max-fee 2000 --out plan.json
+```
+
+With a device that shows its accounts as extended public keys with their origins (Krux, for one),
+the keys go to all three commands, and the destination is the receive chain of the SegWit one, as
+`bmk scan` writes it (`receive chain:`):
+
+```
+bmk-facts esplora --esplora https://mempool.space/api --allow-remote --network bitcoin \
+  --xpub '[fp/86h/0h/0h]xpub...' --xpub '[fp/84h/0h/0h]xpub...' --out facts.json
+bmk scan --network bitcoin --facts facts.json \
+  --xpub '[fp/86h/0h/0h]xpub...' --xpub '[fp/84h/0h/0h]xpub...' --out report.json
+bmk plan --report report.json --facts facts.json --network bitcoin --accept-partial-history \
+  --xpub '[fp/86h/0h/0h]xpub...' --xpub '[fp/84h/0h/0h]xpub...' \
   --destination 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --fee-rate 2 --max-fee 2000 --out plan.json
 ```
 
@@ -180,7 +209,7 @@ Options:
       --plan <PATH>       The plan written by `bmk plan`
       --prev-txs <PATH>   The full previous transactions of the plan's inputs, one hex transaction per line, read from the same public server as the facts (`https://mempool.space/api/tx/TXID/hex`, for one) or from a node of your own (`bitcoin-cli getrawtransaction TXID`). Every input but a Taproot one needs its own: a signer proves the amount of a segwit v0 input only with it
       --facts <PATH>      The chain facts the plan was made from: the previous transactions they list are taken from them (those of bmk-facts esplora, light or wallet list every one), each held to its txid. With --prev-txs too, both are read
-      --signer <NAME>     The signer: coldcard-q, coldcard-mk4, keystone-3-pro, passport, jade, seedsigner, krux, sparrow, bitcoin-core or locker-vault. It decides the PSBT version and the QR code written
+      --signer <NAME>     The signer: coldcard-q, coldcard-mk4, keystone-3-pro, passport, jade, seedsigner, krux, ngrave-zero, sparrow, bitcoin-core or locker-vault. It decides the PSBT version and the QR code written
       --out-dir <PATH>    The directory to write tx-N.psbt (binary), tx-N.psbt.txt (base64) and the QR parts in
       --policy <PATH>     A custodian's policy (custody-policy/1): the plan must hold to it, the policy and the plan each approved by their quorum, before anything is written
       --approvals <PATH>  The approvals of the policy and of the plan (lines written by bmk-custody approve)
@@ -201,6 +230,7 @@ bmk psbt --plan plan.json --prev-txs prev.txt --signer coldcard-q --out-dir psbt
 | --- | --- |
 | `coldcard-q`, `krux` | BBQr parts (`tx-N.bbqr.txt`) |
 | `keystone-3-pro`, `passport`, `jade`, `seedsigner`, `sparrow`, `locker-vault` | UR `crypto-psbt` parts (`tx-N.ur.txt`) |
+| `ngrave-zero` | UR `sign-request` parts (`tx-N.ur.txt`), the PSBT in NGRAVE's signing request |
 | `coldcard-mk4`, `bitcoin-core` | the file |
 
 ## `bmk finalize`
