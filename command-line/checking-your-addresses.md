@@ -26,8 +26,10 @@ bmk vectors
 `bmk scan` and `bmk-facts` take the same inputs, each option repeatable:
 
 * `--descriptor 'wpkh([fingerprint/84h/0h/0h]xpub.../<0;1>/*)'`: an output descriptor;
-* `--descriptor-file FILE`: Bitcoin Core's `listdescriptors` export, a Coldcard generic export or
-  a Coldcard multisig setup file;
+* `--descriptor-file FILE`: Bitcoin Core's `listdescriptors` export, a Coldcard generic export, a
+  Coldcard multisig setup file, or the parts of an account's `ur:crypto-account` code one per line
+  (BCR-2020-015, as Locker Vault shows it for a watch-only wallet: read as the account's descriptors,
+  receive and change);
 * `--xpub zpub...`: an extended public key (a plain `xpub` scans the four usual single-key types);
 * `--addresses FILE`: one address per line, `#` starts a comment.
 
@@ -51,8 +53,9 @@ bmk-facts esplora --esplora https://blockstream.info/api --allow-remote --networ
 ```
 
 A public server gives a partial history: it lists the transactions of the addresses it is asked
-about, and the kit checks each one against its block header by a Merkle proof, but a server can
-leave a transaction out. Outputs without evidence then come out `UNDETERMINED`, and the plan moves
+about, and the kit checks each one against its block header by a Merkle proof and, on the main
+network, each header against the work the network asks, but a server can leave a transaction out
+(and one with mining hardware could still make up a block). Outputs without evidence then come out `UNDETERMINED`, and the plan moves
 them too.
 
 For more privacy, read the chain from a server or a node of your own: nothing then leaves your
@@ -62,7 +65,7 @@ machine unless you add `--allow-remote`. The table says what each mode sends, an
 | Mode | Source | What it sends | History | What it gives |
 | --- | --- | --- | --- | --- |
 | `esplora` | an Esplora server: a public one (mempool.space, blockstream.info), or your own (electrs in its Esplora flavour, a mempool instance) | the hash of every script of your wallet, which names its address, and of its neighbour scripts (other encodings of the same keys; `--no-neighbours` to skip them); an `https://` address goes through your system's `curl` | partial | outputs without evidence come out `UNDETERMINED` |
-| `light` | an Electrum server (electrs, Fulcrum) | the hash of every script of your wallet, and of its neighbour scripts | partial | the same as `esplora` |
+| `light` | an Electrum server (electrs, Fulcrum, ElectrumX) | the hash of every script of your wallet, and of its neighbour scripts | partial | the same as `esplora` |
 | `wallet` | your Bitcoin Core over RPC: a watch-only wallet it keeps, rescanned from a birthday | every script of your wallet, to your own node, kept in that wallet | partial: nothing before the birthday | the same as `esplora` |
 | `utxos` | your Bitcoin Core over RPC (`scantxoutset`, with the node's cookie file) | every script of your wallet, to your own node | none | hash-committed outputs come out `UNDETERMINED` |
 | `full` | your Bitcoin Core with `-rest=1` | block requests only: the node is never asked about a script | complete | every level, including `EXPOSED_ON_SPEND` |
@@ -110,8 +113,11 @@ private key, and you can delete its folder from the node's `wallets` directory.
 Pointed at a server that is not on this machine, `light`, `esplora`, `utxos` and `wallet` need
 `--allow-remote`, and print a warning that the server will see every script of the wallet. A public
 Esplora may refuse you for load after a few hundred requests (the kit waits and asks again four
-times, then stops and writes nothing). A server can also leave a transaction out: a Merkle proof
-shows that a transaction is in a block, never that no other one is. Only `full` closes that.
+times, or waits what the server asks when that is a minute or less, then stops and writes nothing;
+after a refusal it spaces its requests by a second, until 30 answers in a row come without one;
+blockstream.info's free use is limited by the hour). A server can also leave a transaction out: a
+Merkle proof shows that a transaction is in a block, never that no other one is. Only `full` closes
+that.
 
 The facts format is described in [FACTS-FORMAT.md](https://github.com/btcmigrationkit/btc-migration-kit/blob/main/docs/FACTS-FORMAT.md).
 

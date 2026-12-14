@@ -100,15 +100,18 @@ Usage: bmk plan [OPTIONS] --report <PATH> --facts <PATH> --network <NETWORK> --d
 Options:
       --report <PATH>             The JSON report `bmk scan` wrote for the wallet (its digest is checked)
       --facts <PATH>              The chain facts that report was computed from (their SHA-256 is checked against the report's); a complete history proves a destination fresh
-      --accept-partial-history    Accept facts with a partial history (bmk-facts light, esplora or wallet, with the neighbour scripts) as proof that the destination is fresh: the server's index says its address and the other forms of its key have no transaction, and its index is past every one the wallet used. A server can leave a transaction out: the destination is then fresh only as far as it knows
+      --accept-partial-history    Accept facts with a partial history (bmk-facts light, esplora or wallet, with the neighbour scripts) as proof that the destination is fresh: the server's index says its address and the other forms of its key have no transaction, and its index is past the last one its chain used. A server can leave a transaction out: the destination is then fresh only as far as it knows
+      --keep-undetermined         Keep where they are the outputs at UNDETERMINED (every output of a script all of whose outputs are at that level), each listed among the kept with the reason undetermined: read from a server's partial history, an output whose spend no server showed reads so, those of the destination's own chain included. The outputs whose key the facts show (EXPOSED_AT_REST) move either way, as in the app by default
       --network <NETWORK>         Network: bitcoin, testnet, testnet4, signet or regtest
       --descriptor <DESCRIPTOR>   A public descriptor of the wallet, as given to `bmk scan` (repeatable)
+      --descriptor-file <PATH>    A file of the wallet's descriptors, as given to `bmk scan` and read as it reads it (repeatable): one descriptor per line, Bitcoin Core's listdescriptors export, a Coldcard export, or the parts of an account's ur:crypto-account code
       --destination <DESCRIPTOR>  The destination: a ranged, hash-committed descriptor (wpkh, sh(wpkh), wsh, sh(wsh), pkh) that the same scan derived. tr() is refused
       --fee-rate <SAT_PER_VB>     The fee rate, in sat/vB: a whole number or a decimal of at most three places (4, 0.5), at least 0.1, the lowest rate a node relays by default (Bitcoin Core's minrelaytxfee since 29.1)
       --max-fee <SATS>            The most one transaction may pay, in sats
       --per-cluster               One transaction per BIP 329 cluster, instead of one for every output
       --include-small             Move outputs of 10,000 sats or less too (they may carry an inscription or a rune)
       --labels <PATH>             BIP 329 labels (JSON lines): the label of an address or of an output is its cluster
+      --earlier-plan <PATH>       A plan of this migration made before, when it is made again once a transaction was sent (a fee bump, or the rest of a plan): every output on an address one of its transactions pays stays where it is (repeatable, one per earlier plan)
       --out <PATH>                Where to write the plan (JSON)
   -h, --help                      Print help
 ```
@@ -121,14 +124,50 @@ several, and the command says so. Each transaction's lock time is the height of 
 wallets set it. The plan is a JSON file with its own digest; every later step refuses a plan that
 was changed.
 
+Read through a server, every output whose spend no server showed is `UNDETERMINED`, the coins
+already on the destination's own chain included: `bmk plan` moves them with the others, and with
+`--keep-undetermined` keeps them where they are, each listed among the kept with the reason
+`undetermined`, and moves only the outputs whose key the facts show, as the app does by default (the
+local API's `keep_undetermined`). On a complete history, no output is `UNDETERMINED` for that reason,
+and the option changes nothing.
+
+A plan made again once one of its transactions was sent (a fee bump, or the rest of a plan) takes
+the plans made before with `--earlier-plan` (one each). Read from a server's partial history, the
+outputs the migration itself paid are `UNDETERMINED` like any other: without the earlier plans the
+new plan would move them again. With them, every output on an address a transaction of those plans
+pays stays where it is, listed among the kept with the reason `paid_by_this_migration`. Each earlier
+plan must hold its digest and be of the same network.
+
 ```
 bmk plan --report report.json --facts facts.json --network bitcoin \
   --descriptor 'wpkh([fp/84h/0h/0h]xpub.../<0;1>/*)' \
   --destination 'wpkh([fp/84h/0h/1h]xpub.../0/*)' --fee-rate 4 --max-fee 20000 --out plan.json
 ```
 
-The destination is one ranged descriptor with one derivation path (not `<0;1>`), given to the same
-scan as the wallet, so that the facts cover its window.
+The destination is one ranged descriptor with one derivation path (not `<0;1>`): another account of
+the wallet, or the receive chain (`.../0/*`) of the wallet's own `<0;1>` descriptor, as Sparrow and
+other wallets export it. It must be one the same scan derived, so that the facts cover its window: a
+descriptor given to `bmk scan`, or a branch of one. With a partial history (`--accept-partial-history`),
+give it to `bmk-facts` and to `bmk scan` as a `--descriptor` of its own as well, so that the kit knows
+which of its addresses the server was asked about; a script the wallet's `<0;1>` descriptor derives
+too is counted once.
+
+The wallet is given to `bmk plan` as it was given to `bmk scan`: each `--descriptor`, and each file
+with `--descriptor-file`, read as `bmk scan` reads it (one descriptor per line, Bitcoin Core's
+`listdescriptors` export, a Coldcard export, or the parts of an account's `ur:crypto-account` code,
+one per line, as Locker Vault shows it to a watch-only wallet). A descriptor of a file the scan was
+not given is refused, by its file. With the parts of a Locker Vault code in `vault.ur.txt`, and the
+payment descriptor it shows beside its code as the destination:
+
+```
+bmk-facts esplora --esplora https://mempool.space/api --allow-remote --network bitcoin \
+  --descriptor-file vault.ur.txt --descriptor 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --out facts.json
+bmk scan --network bitcoin --facts facts.json \
+  --descriptor-file vault.ur.txt --descriptor 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --out report.json
+bmk plan --report report.json --facts facts.json --network bitcoin --accept-partial-history \
+  --descriptor-file vault.ur.txt --descriptor 'wpkh([fp/84h/0h/0h]xpub.../0/*)' \
+  --destination 'wpkh([fp/84h/0h/0h]xpub.../0/*)' --fee-rate 2 --max-fee 2000 --out plan.json
+```
 
 ## `bmk psbt`
 
@@ -141,7 +180,7 @@ Options:
       --plan <PATH>       The plan written by `bmk plan`
       --prev-txs <PATH>   The full previous transactions of the plan's inputs, one hex transaction per line, read from the same public server as the facts (`https://mempool.space/api/tx/TXID/hex`, for one) or from a node of your own (`bitcoin-cli getrawtransaction TXID`). Every input but a Taproot one needs its own: a signer proves the amount of a segwit v0 input only with it
       --facts <PATH>      The chain facts the plan was made from: the previous transactions they list are taken from them (those of bmk-facts esplora, light or wallet list every one), each held to its txid. With --prev-txs too, both are read
-      --signer <NAME>     The signer: coldcard-q, coldcard-mk4, keystone-3-pro, passport, jade, seedsigner, krux, sparrow or bitcoin-core. It decides the PSBT version and the QR code written
+      --signer <NAME>     The signer: coldcard-q, coldcard-mk4, keystone-3-pro, passport, jade, seedsigner, krux, sparrow, bitcoin-core or locker-vault. It decides the PSBT version and the QR code written
       --out-dir <PATH>    The directory to write tx-N.psbt (binary), tx-N.psbt.txt (base64) and the QR parts in
       --policy <PATH>     A custodian's policy (custody-policy/1): the plan must hold to it, the policy and the plan each approved by their quorum, before anything is written
       --approvals <PATH>  The approvals of the policy and of the plan (lines written by bmk-custody approve)
@@ -161,7 +200,7 @@ bmk psbt --plan plan.json --prev-txs prev.txt --signer coldcard-q --out-dir psbt
 | `--signer` | What it reads |
 | --- | --- |
 | `coldcard-q`, `krux` | BBQr parts (`tx-N.bbqr.txt`) |
-| `keystone-3-pro`, `passport`, `jade`, `seedsigner`, `sparrow` | UR `crypto-psbt` parts (`tx-N.ur.txt`) |
+| `keystone-3-pro`, `passport`, `jade`, `seedsigner`, `sparrow`, `locker-vault` | UR `crypto-psbt` parts (`tx-N.ur.txt`) |
 | `coldcard-mk4`, `bitcoin-core` | the file |
 
 ## `bmk finalize`
@@ -212,6 +251,7 @@ Options:
       --before <PATH>          The report `bmk scan` wrote before the migration (the one the plan was made from)
       --after <PATH>           A report `bmk scan` wrote after the migration's transactions confirmed
       --min-confirmations <N>  The confirmations each planned output needs [default: 6]
+      --earlier-plan <PATH>    A plan this one was made again from (repeatable, newest first): the migration is then checked across its versions, each transaction counted in whichever version of it arrived
   -h, --help                   Print help
 ```
 
@@ -223,7 +263,19 @@ bmk after --plan plan.json --before report.json --after report-after.json --min-
 
 One line per check (`ok` or not), then the outputs and sats per level before and after. A payment
 to a script the plan migrated raises an alert: that address shows its key, move what it receives
-too.
+too. A planned transaction whose inputs another transaction spent will not arrive: its outputs say
+so, instead of counting their confirmations.
+
+When the plan was made again from earlier plans (`bmk plan --earlier-plan`), give them here too,
+newest first, with the plan last made and the report it was made from: each transaction counts in
+whichever of its versions arrived, every output any version spends must be gone, and the migration is
+complete when each transaction arrived in one of its versions, confirmed enough, and nothing else
+moved. The versions replaced by one that arrived are named, output by output.
+
+```
+bmk after --plan plan-3.json --earlier-plan plan-2.json --earlier-plan plan-1.json \
+  --before report-3.json --after report-after.json
+```
 
 ## `bmk vectors`
 

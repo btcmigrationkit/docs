@@ -30,7 +30,7 @@ of your own is an option, for more privacy; it is never required.
 * It plans the move: which outputs, in what order, to which fresh addresses of your wallet, at what
   fee, and with a ceiling on the fee.
 * It writes the unsigned transactions (PSBTs) for your signer, as a file or as the animated QR code
-  the signer reads (BBQr or UR); nine signers are known by name.
+  the signer reads (BBQr or UR); ten signers are known by name.
 * It verifies what the signer gives back, signature by signature, and holds the transaction to the
   plan before it is broadcast.
 * Once the transaction confirms, it checks on chain that the move happened as planned.
@@ -68,4 +68,6 @@ that it will see the addresses, the page reads their history and classifies them
   check after the move.
 * [The proof on the main network](mainnet-proof.md): a migration of real bitcoin made with
   the app, every screen, every transaction and every file.
+* [The matrix on the main network](mainnet-matrix.md): the migrations of real bitcoin made
+  before 0.1.3, each a different path through the kit, and what they found.
 * [What the levels mean](levels.md) and [Questions](questions.md).

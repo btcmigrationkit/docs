@@ -21,7 +21,9 @@ bmk-api --socket ~/.bmk/api.sock --cookie-file ~/.bmk/api.cookie --log audit.log
   exist and hold `user:secret`.
 * `--log`: the custodian's audit log. Without it the server writes nothing; with it, it appends the
   custodian's events (checks, refusals included, PSBTs written, transactions finalized, exports) to
-  that file and to no other.
+  that file and to no other. A log it makes is readable by its owner only, and a call holds an
+  exclusive lock on the file from its reading to its append, as `bmk` and `bmk-custody` do: two
+  programs that log at once chain their lines.
 
 One request per connection, `POST /`, headers of 16 KiB and bodies of 300 MiB at most. The server
 connects nowhere and runs no program.
@@ -43,6 +45,12 @@ A refusal of the kit has the code `-32000` minus the exit code `bmk` would give,
 | -32005 | the audit log could not be read or written: the call returns nothing |
 | -32007 | a check before or after the broadcast failed, or the custodian's policy refused the plan |
 | -32700, -32600, -32601, -32602 | not JSON, not a JSON-RPC 2.0 request, no such method, a parameter missing, unknown or of another type |
+| -32603 | the call stopped on a defect of the kit: nothing written, the server goes on |
+
+A method or a parameter the API does not have is answered with the ones it has, never with the name
+sent: a program may have filled it with any text, a secret typed in the wrong place included. A
+plan, a report or the facts sent as a text that writes a member twice in one object is refused
+(-32003 or -32004): a reader would keep the last of the two, where a person reads the first.
 
 ## Methods
 
@@ -89,7 +97,8 @@ bmk plan: the migration plan from a report and the facts it was computed from.
 | `include_small` | no | true or false |  |
 | `labels` | no | text | A BIP 329 labels file's text. |
 | `accept_partial_history` | no | true or false | Accept facts with a partial history (a server's index, read with the neighbour scripts) as proof that the destination is fresh, as bmk plan --accept-partial-history does; a server can leave a transaction out. |
-| `keep_undetermined` | no | true or false | Keep where they are the outputs at UNDETERMINED (every output of a script all of whose outputs are at that level), each listed in the plan's kept with the reason undetermined: read from a server's partial history, a coin just migrated reads so. The app sets it by default on a partial history; bmk plan moves them. |
+| `keep_undetermined` | no | true or false | Keep where they are the outputs at UNDETERMINED (every output of a script all of whose outputs are at that level), each listed in the plan's kept with the reason undetermined: read from a server's partial history, a coin just migrated reads so. The app sets it by default on a partial history; bmk plan does with --keep-undetermined. |
+| `earlier_plans` | no | list of texts | The texts of the plans of this migration made before, when it is made again once a transaction was sent (a fee bump, or the rest of a plan): every output on an address a transaction of these plans pays stays where it is, listed in the plan's kept with the reason paid_by_this_migration. Read from a server's partial history, the outputs the migration paid are UNDETERMINED like any other, and would otherwise move again. Each must hold its digest and be of the same network. The app gives every version it made. |
 
 Result: an object with `plan`, `digest`, `transactions`, `moving`, `kept`, `warnings`, `freshness`.
 
@@ -102,7 +111,7 @@ bmk psbt: the PSBT of each transaction of a plan for a signer, with its QR parts
 | `plan` | yes | text |  |
 | `prev_txs` | no | text | The previous transactions, one hex transaction per line. |
 | `facts` | no | text | The chain facts the plan was made from, their file's text: the previous transactions they list are taken from them, each held to its txid; with prev_txs too, both are read. |
-| `signer` | yes | text | coldcard-q, coldcard-mk4, keystone-3-pro, passport, jade, seedsigner, krux, sparrow or bitcoin-core. |
+| `signer` | yes | text | coldcard-q, coldcard-mk4, keystone-3-pro, passport, jade, seedsigner, krux, sparrow, bitcoin-core or locker-vault. |
 | `policy` | no | text | A custodian's policy (custody-policy/1), its file's exact text: the call returns nothing unless the plan holds to it and both quorums are met. |
 | `approvals` | no | text | The approvals file's text (lines of bmk-custody approve); required with policy. |
 
@@ -133,6 +142,7 @@ bmk after: the check after the migration, from the reports before and after it.
 | `before` | yes | text |  |
 | `after` | yes | text |  |
 | `min_confirmations` | no | integer | Default 6. |
+| `earlier_plans` | no | list of texts | The texts of the plans this one was made again from, newest first: the migration is then checked across its versions. Each transaction counts in whichever of its versions arrived; every output any version spends must be gone; complete when each transaction arrived in one of its versions, confirmed enough, and nothing else moved. A version replaced by one that arrived is named, output by output (a planned output was replaced). |
 
 Result: an object with `ok`, `checks`, `levels`, `deposits_on_migrated_scripts`.
 
