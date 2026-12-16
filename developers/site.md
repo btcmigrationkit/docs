@@ -40,6 +40,21 @@ results).
   but are left out on purpose (`EXCLUDED`: a second domain of mempool.space, and a server run by a
   directory of coin mixers).
 
+## The page on BIP 362
+
+`/bip-362/` (in the 16 languages) classifies one output: an address, or a `scriptPubKey` in
+hexadecimal, so that pay-to-public-key and bare multisig outputs, which have no address, are
+classified too. The sample buttons are the BIP's script vectors
+(`vectors/bip362-0.8.1-text.json`), and the table of output types takes its levels from the
+module. For an output whose level depends on its history (P2PKH, P2WPKH, P2SH, P2WSH, P2MR), the
+page reads that history from a public server the person chooses and ticks, with the same reader as
+the address check; a server gives only part of the history, so the page never concludes
+`EXPOSED_ON_SPEND` and says so. The page runs its own build of the module, `wasm/pkg-page/`: the
+module of `wasm/pkg/` with one more export, `classify_script` (feature `page` of `crates/bmk-wasm`),
+so that the npm package's module stays as published. `web/bip362.mjs` holds what the page is built
+from, `web/bip362-model.js` what it computes, `web/bip362.js` what it draws, and
+`node --test web/bip362.test.mjs` holds it.
+
 ## Addresses of other networks
 
 An address of another network pasted by mistake is named (Ethereum and the networks that share its
@@ -71,7 +86,7 @@ page lists).
 
 ## The learn pages
 
-The learn pages (`web/learn.mjs`, `web/learn.html`) are 12 articles in the same 16 languages, one
+The learn pages (`web/learn.mjs`, `web/learn.html`) are 16 articles in the same 16 languages, one
 file per language in `web/i18n/learn/<lang>.json`, English being the master: the check holds every
 language to its blocks, links, code and commands. The build writes the list of articles at
 `/learn/` and each article at `/learn/<slug>/` (under `/<lang>/` but English), each with the
