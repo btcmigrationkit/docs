@@ -20,6 +20,7 @@
 
 * [Publishing the library](publishing.md)
 * [Releasing](releasing.md)
+* [btc-migration-kit 0.2.0](release-notes-0.2.0.md)
 * [btc-migration-kit 0.1.5](release-notes-0.1.5.md)
 * [btc-migration-kit 0.1.4](release-notes-0.1.4.md)
 * [btc-migration-kit 0.1.3](release-notes-0.1.3.md)
